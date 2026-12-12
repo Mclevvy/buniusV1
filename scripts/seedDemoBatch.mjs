@@ -35,15 +35,13 @@ import { getAuth, signInWithEmailAndPassword } from "firebase/auth";
 import { getDatabase, ref, push, set, get, remove } from "firebase/database";
 
 const firebaseConfig = {
-  apiKey: process.env.VITE_FIREBASE_API_KEY ?? "AIzaSyB39fVBk55r5eo8WHvyjaQlhITH_wU7sGg",
-  authDomain: process.env.VITE_FIREBASE_AUTH_DOMAIN ?? "ferma-9eb60.firebaseapp.com",
-  databaseURL:
-    process.env.VITE_FIREBASE_DATABASE_URL ??
-    "https://ferma-9eb60-default-rtdb.asia-southeast1.firebasedatabase.app",
-  projectId: process.env.VITE_FIREBASE_PROJECT_ID ?? "ferma-9eb60",
-  storageBucket: process.env.VITE_FIREBASE_STORAGE_BUCKET ?? "ferma-9eb60.firebasestorage.app",
-  messagingSenderId: process.env.VITE_FIREBASE_MESSAGING_SENDER_ID ?? "696158561611",
-  appId: process.env.VITE_FIREBASE_APP_ID ?? "1:696158561611:web:dc6506661c296e8214b4ce",
+  apiKey: process.env.VITE_FIREBASE_API_KEY,
+  authDomain: process.env.VITE_FIREBASE_AUTH_DOMAIN,
+  databaseURL: process.env.VITE_FIREBASE_DATABASE_URL,
+  projectId: process.env.VITE_FIREBASE_PROJECT_ID,
+  storageBucket: process.env.VITE_FIREBASE_STORAGE_BUCKET,
+  messagingSenderId: process.env.VITE_FIREBASE_MESSAGING_SENDER_ID,
+  appId: process.env.VITE_FIREBASE_APP_ID,
 };
 
 const BRIX_TO_ABV = 0.59;
@@ -173,6 +171,12 @@ function parseArgs(argv) {
 }
 
 async function signInDb(email, password) {
+  // Only sign-in modes need credentials; --dry-run works with no config.
+  if (!firebaseConfig.apiKey) {
+    throw new Error(
+      "VITE_FIREBASE_API_KEY is not set. Export your Firebase web config env vars before running this script (see .env.example).",
+    );
+  }
   const app = initializeApp(firebaseConfig);
   const auth = getAuth(app);
   await signInWithEmailAndPassword(auth, email, password);
