@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import * as tf from '@tensorflow/tfjs-node';
+import * as tf from '@tensorflow/tfjs';
 
 const outDir = path.resolve('public/model_master');
 fs.mkdirSync(outDir, { recursive: true });
@@ -70,7 +70,22 @@ async function main() {
   const values = await predictions.data();
   console.log('Example predictions:', Array.from(values).map((v) => Number(v.toFixed(2))));
 
-  const modelJson = await model.save(`file://${outDir}`);
+  // Plain tfjs has no file:// handler (that was tfjs-node, incompatible with the
+  // tar 8 override); write the layers-model artifacts directly instead.
+  await model.save({
+    save: async (artifacts) => {
+      const modelJson = {
+        format: 'layers-model',
+        generatedBy: artifacts.generatedBy,
+        convertedBy: artifacts.convertedBy,
+        modelTopology: artifacts.modelTopology,
+        weightsManifest: [{ paths: ['weights.bin'], weights: artifacts.weightSpecs }],
+      };
+      fs.writeFileSync(path.join(outDir, 'model.json'), JSON.stringify(modelJson));
+      fs.writeFileSync(path.join(outDir, 'weights.bin'), Buffer.from(artifacts.weightData));
+      return { modelArtifactsInfo: { dateSaved: new Date(), modelTopologyType: 'JSON' } };
+    },
+  });
   const params = {
     feature_columns: ['days_since_start', 'summary_average_temp', 'summary_average_ph', 'summary_average_pressure_psi'],
     impute_medians: [3.0, 24.0, 3.5, 6.0],
@@ -89,7 +104,7 @@ async function main() {
 
   fs.writeFileSync(path.join(outDir, 'abvModelParams.json'), JSON.stringify(params, null, 2));
   console.log(`Model and params saved to ${outDir}`);
-  console.log('Model JSON location:', modelJson);
+  console.log('Model JSON location:', path.join(outDir, 'model.json'));
 
   xs.dispose();
   ys.dispose();
